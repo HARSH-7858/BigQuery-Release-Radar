@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Radar</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <!-- Background glow elements -->
+    <div class="glow-orb glow-orb-1"></div>
+    <div class="glow-orb glow-orb-2"></div>
+
+    <div class="app-container">
+        <!-- Header Section -->
+        <header class="app-header">
+            <div class="header-logo-title">
+                <div class="logo-container">
+                    <!-- Custom SVG BigQuery-like Logo -->
+                    <svg viewBox="0 0 100 100" class="app-logo">
+                        <defs>
+                            <linearGradient id="logoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                                <stop offset="0%" stop-color="#4f46e5" />
+                                <stop offset="50%" stop-color="#3b82f6" />
+                                <stop offset="100%" stop-color="#10b981" />
+                            </linearGradient>
+                            <filter id="logoGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                <feGaussianBlur stdDeviation="4" result="blur" />
+                                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                            </filter>
+                        </defs>
+                        <circle cx="50" cy="50" r="45" fill="none" stroke="url(#logoGrad)" stroke-width="4" stroke-dasharray="10 4" />
+                        <polygon points="50,18 78,35 78,65 50,82 22,65 22,35" fill="none" stroke="url(#logoGrad)" stroke-width="2" />
+                        <circle cx="50" cy="50" r="14" fill="url(#logoGrad)" filter="url(#logoGlow)" />
+                        <path d="M 50 18 L 50 36 M 78 35 L 62 43 M 78 65 L 62 57 M 50 82 L 50 64 M 22 65 L 38 57 M 22 35 L 38 43" stroke="url(#logoGrad)" stroke-width="1.5" />
+                    </svg>
+                </div>
+                <div class="title-details">
+                    <h1>BigQuery Release Radar</h1>
+                    <p class="subtitle">Real-time tracker and sharing portal for BigQuery release notes</p>
+                </div>
+            </div>
+
+            <button id="refreshBtn" class="btn btn-primary" title="Refresh Release Notes">
+                <span class="btn-text">Refresh Feed</span>
+                <span class="btn-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" class="spinner-icon">
+                        <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l6.07-5.19" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                </span>
+            </button>
+        </header>
+
+        <!-- Stats Bar -->
+        <section class="stats-bar card">
+            <div class="stat-item" data-type="All">
+                <span class="stat-value" id="statTotal">0</span>
+                <span class="stat-label">Total updates</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item" data-type="Feature">
+                <span class="stat-value text-feature" id="statFeatures">0</span>
+                <span class="stat-label">Features</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item" data-type="Change">
+                <span class="stat-value text-change" id="statChanges">0</span>
+                <span class="stat-label">Changes</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item" data-type="Issue">
+                <span class="stat-value text-issue" id="statIssues">0</span>
+                <span class="stat-label">Issues</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item" data-type="Announcement">
+                <span class="stat-value text-announcement" id="statAnnouncements">0</span>
+                <span class="stat-label">Announcements</span>
+            </div>
+        </section>
+
+        <!-- Filter Controls -->
+        <section class="controls-section">
+            <div class="search-container">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="searchInput" placeholder="Search updates (e.g. Gemini, UDF, materialization)...">
+                <button id="clearSearchBtn" class="clear-search-btn" title="Clear Search">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="filter-pills" id="filterPills">
+                <button class="pill active" data-filter="All">All</button>
+                <button class="pill" data-filter="Feature">Features</button>
+                <button class="pill" data-filter="Change">Changes</button>
+                <button class="pill" data-filter="Issue">Issues</button>
+                <button class="pill" data-filter="Announcement">Announcements</button>
+                <button class="pill" data-filter="Breaking">Breaking</button>
+            </div>
+        </section>
+
+        <!-- Feed Area -->
+        <main class="feed-section">
+            <!-- Loading Indicator -->
+            <div id="loadingState" class="feed-state-container hidden">
+                <div class="radar-ping">
+                    <div class="ping-circle"></div>
+                    <div class="ping-circle delay-1"></div>
+                    <div class="ping-circle delay-2"></div>
+                </div>
+                <p>Scanning BigQuery universe for updates...</p>
+            </div>
+
+            <!-- Error State -->
+            <div id="errorState" class="feed-state-container error-card hidden">
+                <div class="error-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="7.86 2 16.14 2 22 7.86 22 16.14 16.14 22 7.86 22 2 16.14 2 7.86 7.86 2"></polygon>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                </div>
+                <h3>Failed to load release notes</h3>
+                <p id="errorMessage">We encountered an issue fetching the latest release notes. Please check your network connection and try again.</p>
+                <button id="retryBtn" class="btn btn-secondary">Retry Fetch</button>
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="feed-state-container hidden">
+                <div class="empty-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <path d="M8 12h8"></path>
+                    </svg>
+                </div>
+                <h3>No matching updates found</h3>
+                <p>Try refining your search terms or selecting a different category filter.</p>
+            </div>
+
+            <!-- Release Notes List -->
+            <div id="releaseNotesFeed" class="feed-timeline">
+                <!-- JavaScript will populate release cards here -->
+            </div>
+        </main>
+    </div>
+
+    <!-- Glassmorphic Tweet Modal -->
+    <div id="tweetModal" class="modal-backdrop hidden">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title-desc">
+                    <h2>Compose Tweet</h2>
+                    <p>Customize your tweet before posting to X/Twitter</p>
+                </div>
+                <button id="closeModalBtn" class="close-modal-btn" title="Close Modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            
+            <div class="modal-body">
+                <!-- Mock Twitter Card -->
+                <div class="mock-tweet-card">
+                    <div class="tweet-header">
+                        <div class="tweet-avatar">
+                            <!-- BigQuery colored avatar -->
+                            <div class="avatar-gradient">BQ</div>
+                        </div>
+                        <div class="tweet-author">
+                            <span class="tweet-name">Google Cloud Release Hub</span>
+                            <span class="tweet-username">@CloudReleaseHub</span>
+                        </div>
+                        <div class="twitter-logo">
+                            <svg viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                            </svg>
+                        </div>
+                    </div>
+                    
+                    <div class="tweet-content">
+                        <textarea id="tweetTextarea" placeholder="What's happening?"></textarea>
+                    </div>
+                    
+                    <div class="tweet-footer">
+                        <div class="character-counter-container">
+                            <svg class="progress-ring" width="28" height="28">
+                                <circle class="progress-ring-bg" stroke="rgba(255,255,255,0.1)" stroke-width="2" fill="transparent" r="10" cx="14" cy="14"/>
+                                <circle id="charProgress" class="progress-ring-circle" stroke="#3b82f6" stroke-width="2" fill="transparent" r="10" cx="14" cy="14"/>
+                            </svg>
+                            <span id="charCount">280</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button id="cancelTweetBtn" class="btn btn-secondary">Cancel</button>
+                <button id="submitTweetBtn" class="btn btn-twitter">
+                    <span class="btn-text">Post on X</span>
+                    <span class="btn-icon">
+                        <svg viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                        </svg>
+                    </span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toastNotification" class="toast hidden">
+        <span class="toast-message">Copied tweet draft to clipboard!</span>
+    </div>
+
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
